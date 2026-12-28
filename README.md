@@ -1,6 +1,6 @@
 # 海策游戏岛 / Game Hub
 
-独立静态站，目标地址 https://games.haicechina.com/ 。首个游戏为已验收的智慧岛 V1.3（原始 HTML 字节保留）。不使用后端或数据库，不涉及其他子域名。
+独立静态站，已上线 https://games.haicechina.com/ 。首个游戏为已验收的智慧岛 V1.3（原始 HTML 字节保留）。不使用后端或数据库，不涉及其他子域名。
 
 ## 目录
 - `public/index.html`：游戏大厅。
@@ -13,15 +13,21 @@
 ## 本地预览
 在目录执行 `python3 scripts/check.py`，再执行 `python3 -m http.server 8000 --directory public`。访问 http://localhost:8000/。
 
-## 首次部署（推荐：Cloudflare Git 集成）
+## 线上状态
+
+- 2026-12-28：通过 Cloudflare API 直接部署了当前仓库的四个静态资源，并绑定 games.haicechina.com；浏览器确认大厅、智慧岛入口、第一关正常打开。
+- Worker：game-hub，独立于其他服务；域名和 TLS 由 Cloudflare 管理。
+- GitHub Actions 校验已通过，自动发布暂未启用；后续可通过 Cloudflare 连接器发布，或另行授权专用 CI 部署凭据。
+
+## 后续自动部署（推荐：Cloudflare Git 集成）
 
 1. 登录 Cloudflare 控制台，进入 Workers & Pages → Create application → GitHub。
-2. 确认 game-hub Worker 名称和 games.haicechina.com 尚未被其他项目使用。选择 MarchCao/game-hub 仓库，生产分支 main，Worker 名称 game-hub，根目录为仓库根目录，Build command 留空，Deploy command 为 `npx wrangler deploy`。
+2. 对已部署的 game-hub 使用 Settings → Builds → Connect（不要新建或覆盖其他 Worker）。选择 MarchCao/game-hub 仓库，生产分支 main，Worker 名称 game-hub，根目录为仓库根目录，Build command 留空，Deploy command 为 `npx wrangler deploy`。
 3. 保存并部署。项目已配置 Custom Domain，Cloudflare 会为该域名管理 DNS / TLS。遇到域名冲突时停止，不覆盖现有记录。
 4. 验证游戏大厅与智慧岛均可访问。连接完成后，Cloudflare 会随 main 分支推送自动部署。
 5. 采用此方案无需配置 GitHub Actions 的 Cloudflare 密钥；保持 GAME_HUB_DEPLOY_ENABLED 未设置，避免两套部署同时运行。GitHub Actions 继续负责静态校验。
 
-## 备选首次部署（GitHub Actions）
+## 备选自动部署（GitHub Actions）
 
 仅在不采用 Cloudflare Git 集成时使用以下方案。
 1. 确认 Cloudflare 中 game-hub Worker 名称和 games.haicechina.com 尚未用于其他项目，并确认 haicechina.com 区域在正确账号下处于 Active。
