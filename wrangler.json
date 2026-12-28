@@ -1,0 +1,11 @@
+{
+  "name": "game-hub",
+  "compatibility_date": "2026-12-28",
+  "workers_dev": false,
+  "routes": [{"pattern": "games.haicechina.com", "custom_domain": true}],
+  "assets": {
+    "directory": "./public",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

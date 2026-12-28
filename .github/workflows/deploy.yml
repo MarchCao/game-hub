@@ -1,0 +1,41 @@
+name: Game Hub
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'wrangler.json'
+      - 'scripts/**'
+      - '.github/workflows/deploy.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-hub-main
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check.py
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.GAME_HUB_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deploy isolated static Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: Verify lobby and game
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 15 https://games.haicechina.com/ | grep -q '海策游戏岛'
+          curl --fail --silent --show-error --retry 5 --retry-delay 15 https://games.haicechina.com/wisdom-island/ -o /tmp/wisdom-island.html
+          cmp /tmp/wisdom-island.html public/wisdom-island/index.html
