@@ -13,7 +13,17 @@
 ## 本地预览
 在目录执行 `python3 scripts/check.py`，再执行 `python3 -m http.server 8000 --directory public`。访问 http://localhost:8000/。
 
-## 首次部署
+## 首次部署（推荐：Cloudflare Git 集成）
+
+1. 登录 Cloudflare 控制台，进入 Workers & Pages → Create application → GitHub。
+2. 确认 game-hub Worker 名称和 games.haicechina.com 尚未被其他项目使用。选择 MarchCao/game-hub 仓库，生产分支 main，Worker 名称 game-hub，根目录为仓库根目录，Build command 留空，Deploy command 为 `npx wrangler deploy`。
+3. 保存并部署。项目已配置 Custom Domain，Cloudflare 会为该域名管理 DNS / TLS。遇到域名冲突时停止，不覆盖现有记录。
+4. 验证游戏大厅与智慧岛均可访问。连接完成后，Cloudflare 会随 main 分支推送自动部署。
+5. 采用此方案无需配置 GitHub Actions 的 Cloudflare 密钥；保持 GAME_HUB_DEPLOY_ENABLED 未设置，避免两套部署同时运行。GitHub Actions 继续负责静态校验。
+
+## 备选首次部署（GitHub Actions）
+
+仅在不采用 Cloudflare Git 集成时使用以下方案。
 1. 确认 Cloudflare 中 game-hub Worker 名称和 games.haicechina.com 尚未用于其他项目，并确认 haicechina.com 区域在正确账号下处于 Active。
 2. 创建仅限必要账户和 haicechina.com 区域的 Cloudflare API Token（Workers Scripts 编辑、该区域 Workers Routes 编辑及所需 Zone 读取权限，按官方部署指引确认）。公开仓库仅存放可公开的游戏与配置，绝不把 Token 写入源码、聊天或日志。
 3. 在本 GitHub 仓库 Settings → Secrets and variables → Actions → Repository secrets 添加 CLOUDFLARE_API_TOKEN 与 CLOUDFLARE_ACCOUNT_ID。
