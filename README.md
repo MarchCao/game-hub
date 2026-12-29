@@ -1,10 +1,10 @@
 # 海策游戏岛 / Game Hub
 
-独立静态站，已上线 https://games.haicechina.com/ 。首个游戏为已验收的智慧岛 V1.3（原始 HTML 字节保留）。不使用后端或数据库，不涉及其他子域名。
+独立静态站，已上线 https://games.haicechina.com/ 。首个游戏为已验收的智慧岛 V1.3.3（原始 HTML 字节保留）。不使用后端或数据库，不涉及其他子域名。
 
 ## 目录
 - `public/index.html`：游戏大厅。
-- `public/wisdom-island/index.html`：智慧岛 V1.3。
+- `public/wisdom-island/index.html`：智慧岛 V1.3.3。
 - `public/wisdom-island/cover.webp`：该游戏的原有素材封面。
 - `wrangler.json`：仅为 games.haicechina.com 配置的静态 Cloudflare Worker。
 - `.github/workflows/deploy.yml`：校验、部署及线上验证。
@@ -14,6 +14,8 @@
 在目录执行 `python3 scripts/check.py`，再执行 `python3 -m http.server 8000 --directory public`。访问 http://localhost:8000/。
 
 ## 线上状态
+
+- 2026-12-29：智慧岛更新至 V1.3.3，修复第三关胜负判定与下一关入口。
 
 - 2026-12-28：通过 Cloudflare API 直接部署了当前仓库的四个静态资源，并绑定 games.haicechina.com；浏览器确认大厅、智慧岛入口、第一关正常打开。
 - Worker：game-hub，独立于其他服务；域名和 TLS 由 Cloudflare 管理。

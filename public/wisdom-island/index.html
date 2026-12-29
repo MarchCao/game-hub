@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="application-name" content="智慧岛 V1.3">
+<meta name="application-name" content="智慧岛 V1.3.3">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#a0e6f7">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
@@ -479,6 +479,10 @@ input[type=file]{padding:10px 5px}
  .dial b{padding:4px 10px}
  .chest{padding-block:10px;gap:6px}
 }
+
+.versus .how:has(.compareFirst){margin-top:6px;display:flex;align-items:center;justify-content:center;gap:12px}
+.versus .compareFirst{flex:none;padding:5px 12px;background:#ffe28c;color:#492605;margin:2px 8px 4px 0}
+.outcome .compareFirst,.paper.center>.compareFirst{margin-top:16px}
 </style>
 </head>
 <body>
@@ -928,7 +932,7 @@ function freeMap(p,btn){
     <div class="free-grid">${buttons.join('')}</div>
     <div class="row docks">${btn('bridge-13','13 格小桥')}${btn('bridge-37','37 格长桥')}</div>`;
 }
-function table(s,mode,{btn,ib,soundButton,guide,light}){
+function table(s,mode,{btn,ib,soundButton,guide,light,compare}){
   const t=info(mode),l=s.level,n=s.n,cap=Math.min(s.m,n),free=s.kind==='arcade';
   const ai=s.phase==='aiPending',choose=s.phase==='choose',obs=l.mode==='experiment';
   const buttons=labels.map((a,i)=>btn('toy-'+i,motifs[i]+a,'','aria-pressed="'+(i===mode)+'"')).join('');
@@ -944,7 +948,7 @@ function table(s,mode,{btn,ib,soundButton,guide,light}){
     if(obs){
       if(l.goal.targetRemaining===null){
         const left=l.goal.branchActions.filter(k=>!s.branches.some(b=>b.first===k));
-        text=s.branches.length?'换个开局，先拿 '+left[0]+' 个试试':'试两种不同的开局吧！';
+        text='谁拿到最后一个，谁就赢！';
       }else{
         text=l.goal.targetRemaining===0?'你能一次拿完吗？':free?'试试让场上还剩 '+l.goal.targetRemaining+' 个。':'你能回到上次发现的数量吗？';
         if(mode===2)text=text.replace('一次拿完','一次填完').replace('场上还剩','还差').replace('个','格');
@@ -972,12 +976,12 @@ function table(s,mode,{btn,ib,soundButton,guide,light}){
   </div>
   <div class="chest">
     <div class="felt"><i></i><i></i><i></i><i></i>
-      <div class="how" aria-live="polite">${last?'<b>'+last+'</b> ':''}${text}</div>
+      <div class="how" aria-live="polite">${compare}${last?'<b>'+last+'</b> ':''}${text}</div>
       ${choose?'':`<div class="space"><canvas id="field" role="img" aria-label="${n} ${t.unit}${t.thing}。${text}，也可以按数字按钮"></canvas></div>`}
       ${choose?`<div class="pickside">${btn('choice-H','我先来','primary')}${btn('choice-A','小兔先来')}</div>`:''}
     </div>
     <footer>
-      <div>${obs?'<span class="tried">已试 '+s.branches.length+' / '+s.m+'</span>':free&&s.undo&&s.history.some(h=>h.by==='H')?ib('rewind','undo','再退一步'):''}</div>
+      <div>${obs&&l.id!=='L03'?'<span class="tried">已试 '+s.branches.length+' / '+s.m+'</span>':free&&s.undo&&s.history.some(h=>h.by==='H')?ib('rewind','undo','再退一步'):''}</div>
       ${choose?'<strong>选一选，再验证</strong>':'<div class="moves">'+moves+'</div>'}
       <div>${btn('hint',icon('bulb')+'<span>提示'+(s.hintMax?' '+s.hintMax+'/5':'')+'</span>','',ai?'disabled aria-label="提示"':'aria-label="提示"')}</div>
     </footer>
@@ -1322,7 +1326,9 @@ function validateLevel(l){
   return {ok:!errors.length,errors};
 }
 for(const l of levels){const v=validateLevel(l);if(!v.ok)throw Error(l.id+' '+v.errors);}
-module.exports={levels,lid,correctChoice,validateLevel};
+// Alternate legitimate L03 win, stored with the real order of play.
+const rabbitOpening={...levels[2],starter:'A',mode:'battle',ai:{type:'O'},goal:{type:'win'}};
+module.exports={rabbitOpening,levels,lid,correctChoice,validateLevel};
 
 },
 "./parent":function(require,module){
@@ -1461,7 +1467,10 @@ function dispatch(s,event) {
           branches:s.phase==='reflect'?[]:s.branches};
         return {...next,phase:turnPhase(next)};
       }break;
-    case 'reflect':if(s.phase==='reflect')return finish(s,true);break;
+    case 'claim':
+      if(s.phase==='branch'&&s.level.goal.targetRemaining===0&&s.winner==='H'&&s.n===0)return finish(s,true);
+      break;
+    case 'reflect':if(s.phase==='reflect')return finish(s,s.levelId!=='L03'||s.winner==='H');break;
   }
   return s;
 }
@@ -1489,7 +1498,7 @@ module.exports.labLevel=labLevel;
 "./storage":function(require,module){
 'use strict';
 const {uid,turnPhase}=require('./session');
-const {levels,validateLevel,correctChoice}=require('./levels');
+const {rabbitOpening,levels,validateLevel,correctChoice}=require('./levels');
 const {solve}=require('./engine');
 const {chooseMove}=require('./ai');
 function profile(name='小探险家'){
@@ -1546,7 +1555,7 @@ function checkSession(s){
   valid(obj(s)&&id(s.sessionId)&&int(s.turnToken)&&int(s.misses)&&obj(s.level));
   const l=s.level;
   valid(validateLevel(l).ok&&int(l.theme,0,2)&&s.m===l.m);
-  if(['main','observe'].includes(s.kind))valid(same(l,main(l.id)));
+  if(['main','observe'].includes(s.kind))valid(same(l,main(l.id))||(s.kind==='main'&&s.phase==='result'&&s.passed&&s.winner==='H'&&same(l,rabbitOpening)));
   else if(s.kind==='lab')valid(l.id==='lab'&&l.mode==='lab'&&l.goal?.type==='win');
   else valid(['practice','review'].includes(l.id)&&l.mode==='battle'&&l.ai.type==='O');
   common(s,l);
@@ -1580,13 +1589,15 @@ function checkProfile(p){
     ids.add(a.attemptId);
     valid([a.independent,a.eligible,a.deferred].every(bool)&&int(a.opportunities,0,40)&&int(a.correct,0,a.opportunities));
     valid(['R','O','T','X'].includes(a.ai));
-    const l=main(a.levelId)||{n:a.n,m:a.m,id:a.levelId,starter:a.firstChoice?'C':'H',ai:{type:'O'}};
+    const l=a.levelId==='L03'&&a.ai==='O'?rabbitOpening:main(a.levelId)||{n:a.n,m:a.m,id:a.levelId,starter:a.firstChoice?'C':'H',ai:{type:'O'}};
     valid(l.n===a.n&&l.m===a.m&&l.ai.type===a.ai&&a.kind!=='lab'&&(main(a.levelId)||['practice','review'].includes(a.levelId)));
     common(a,l);
     const end=checkHistory(a.history,a.n,a.m,a.firstChoice||l.starter,a.initialSeed,l.ai);
     valid(a.winner===(end.n?null:end.turn)&&a.history.length>0);
     if(l.mode!=='experiment')valid(end.n===0&&a.passed===(a.winner==='H'&&a.choiceCorrect!==false));
-    else valid(a.deferred||a.branches.length===l.m);
+    else valid(a.deferred||a.branches.length===l.m||
+      (l.goal.targetRemaining===0&&a.passed&&a.winner==='H'&&end.n===0&&
+       a.branches.some(b=>same(b.history,a.history))));
     const ops=a.history.filter(h=>h.by==='H'&&h.opportunity);
     valid(a.opportunities===ops.length&&a.correct===ops.filter(h=>h.correct).length);
     if(a.independent)valid(a.ai==='O'&&!a.assisted&&!a.repeat&&!a.retry&&!a.hintMax&&a.choiceCorrect!==false);
@@ -2089,7 +2100,7 @@ module.exports={mount};
 },
 "./ui":function(require,module){
 'use strict';
-const {levels,lid}=require('./levels');
+const {rabbitOpening,levels,lid}=require('./levels');
 const {createSession,actions,dispatch,undo,labLevel}=require('./session');
 const {current,unlocked,recordAttempt,makePractice,exposure,stats,getDueReviews,today,firstError}=require('./learning');
 const {hint,noteHint,recap,labForm,labControls,hintContent,suggestObserve}=require('./teaching');
@@ -2246,15 +2257,35 @@ function experimentText(){
   if(s.phase==='aiPending')return s.history.length?'你拿了 '+s.history[0].k+' '+t.unit+'，看看'+t.who+'怎么拿。':t.who+'先拿，等它拿完就轮到你。';
   if(!s.history.length){
     const todo=g.branchActions.filter(k=>!s.branches.some(b=>b.first===k));
-    return s.branches.length?'这次试试先拿 '+todo.join('、')+' '+t.unit+'。':'你先拿。两种开局都试试吧！';
+    return '谁拿到最后一个，谁就赢！';
   }
   const fact=t.who+'拿了 '+s.history[0].k+' '+t.unit+'。';
   if(g.targetRemaining===null)return fact+'轮到你了。';
   return fact+(g.targetRemaining===0?'你能一次拿完吗？':'你能回到上次发现的数量吗？');
 }
+// Preserve the current opening until the child wins with the rabbit starting.
+const canCompare=()=>s?.levelId==='L03'&&['main','arcade'].includes(s.kind)&&
+  (s.phase==='human'&&!s.history.length||['branch','reflect'].includes(s.phase)||s.phase==='result'&&s.winner==='A');
+const compareButton=()=>canCompare()?btn('rabbitFirst','小兔先拿','compareFirst'):'';
+function compareView(){
+  const waiting=sim.phase==='aiPending',done=sim.phase==='result',t=theme();
+  const last=sim.history[sim.history.length-1];
+  const text=done?'小兔拿到了最后一个！':waiting?'小兔正在选…':'小兔拿了 '+last.k+' '+t.unit+'，还剩 '+sim.n+' '+t.unit+'。轮到你啦！';
+  return '<h2>小兔先拿</h2><div class="try"><p role="status">'+text+'</p>'+
+    (done?use(sim.winner==='H'?'kid':'bunny','portrait'):objectField(sim,false,'compare')+takeButtons(sim,'compare'))+
+    '</div><div class="stack">'+(done?btn('rabbitFirst','再让小兔先拿','primary'):'')+
+    btn('close','回到第 3 关')+'</div>';
+}
 function mainBoard(){
   const t=theme(),l=s.level;
   if(s.phase==='rule')return '<section class="paper center">'+(s.m>2?'<h2 class="newRule">新规则来了！</h2>':'')+ruleContent(l)+'</section>';
+  if(l.id==='L03'&&s.winner==='A'&&canCompare()){
+    const k=s.history[0].k;
+    return `<section class="paper center outcome">${use('bunny','portrait')}
+      <h2>这局小兔赢了</h2><p>你拿了 ${k} 个，小兔拿走了最后${3-k}个。</p>
+      <div class="stack">${btn('rabbitFirst','小兔先拿','primary')}${btn(s.phase==='result'?'retry':'again','我再先拿一次')}</div>
+    </section>`;
+  }
   if(s.phase==='result'){
     if(lab())return `<section class="paper center"><h2>${s.winner==='H'?'你':t.who}拿到了最后一${t.unit}！</h2>
        <p>${s.prediction?(s.prediction===s.winner?'猜对啦！':'和猜的不一样，再试试？'):'换个开局，会一样吗？'}</p>
@@ -2263,11 +2294,12 @@ function mainBoard(){
   }
   if(['branch','reflect','miss'].includes(s.phase)){
     const reflect=s.phase==='reflect',miss=s.phase==='miss',end=l.goal.targetRemaining;
-    const q=end===null?'换一种开局，谁拿到了最后一'+t.unit+'？':end===0?'不管'+t.who+'拿几'+t.unit+'，你都能拿完。为什么呢？':'每次都剩 '+end+' '+t.unit+'。你和'+t.who+'的拿法有什么关系？';
-    return `<section class="paper center">${use(t.animal,'portrait')}<h2>${miss?'还剩 '+s.n+' '+t.unit:reflect?'你发现了什么？':'试过一种啦！'}</h2>
+    const won=s.phase==='branch'&&end===0&&s.winner==='H'&&(free()||s.kind==='main');
+    return `<section class="paper center">${use(t.animal,'portrait')}<h2>${miss?'还剩 '+s.n+' '+t.unit:reflect||won?'过关啦！':'试过一种啦！'}</h2>
     ${miss?'<p>'+t.who+'拿了 '+s.history[0].k+' '+t.unit+'，你拿了 '+s.history[1].k+' '+t.unit+'。换一种回应试试。</p>':reportBranches()}
-    <p>${reflect?q:miss?'':end===null?(s.winner==='H'?'你':t.who)+'拿到了最后一'+t.unit+'。换个开局试试吧！':t.who+'会换个拿法，再试试吧！'}</p>
-    <div class="row">${reflect?btn('reflect','我想到了','primary')+btn('again','再试一次'):btn('again',miss?'回去试试':'试下一种','primary')}</div>
+    <p>${won?'你拿到了最后一个！':reflect?'':miss?'':end===null?(s.winner==='H'?'你':t.who)+'拿到了最后一'+t.unit+'。换个开局试试吧！':t.who+'会换个拿法，再试试吧！'}</p>
+    <div class="row">${reflect?(s.kind==='main'||free()?btn('next','下一关','primary')+btn('reflect','查看结果'):btn('reflect','查看结果','primary'))+btn('again','再试一次'):won?btn('next','下一关','primary')+btn('again','再玩一次'):btn('again',miss?'回去试试':'试下一种','primary')}</div>
+    ${compareButton()}
     ${reflect?'<div class="tools">'+btn('hint',icon('bulb')+'给我一点提示')+'</div>':''}
     ${miss&&s.misses>=2&&!free()?helpOptions():''}</section>`;
   }
@@ -2285,8 +2317,8 @@ function mainBoard(){
     <div class="tray">${objectField(s,grouped)}<small>拿到最后一${t.unit}就赢</small></div>
     <div class="prompt" aria-live="polite"><h2>${prompt}</h2><p>${tip}</p></div>
     ${choosing?`<div class="row">${btn('choice-H','我先拿','primary')}${btn('choice-A','我后拿','primary')}</div>`:takeButtons(s)}
-    ${l.mode==='experiment'?'<div class="branchline">已试 '+s.branches.length+' / '+s.m+' 种开局 '+(ai?t.who+'在想…':'')+'</div>':''}
-    ${lab()?labControls(s,btn):`<div class="tools">${btn('hint',icon('bulb')+'提示'+(s.hintMax?' '+s.hintMax+'/5':''),'',ai?'disabled':'')}${btn('retry',icon('reset')+'重试')}</div>
+    ${l.mode==='experiment'&&l.id!=='L03'?'<div class="branchline">已试 '+s.branches.length+' / '+s.m+' 种开局 '+(ai?t.who+'在想…':'')+'</div>':''}
+    ${lab()?labControls(s,btn):`<div class="tools">${compareButton()}${btn('hint',icon('bulb')+'提示'+(s.hintMax?' '+s.hintMax+'/5':''),'',ai?'disabled':'')}${btn('retry',icon('reset')+'重试')}</div>
       ${!light&&!ai&&!experiment&&!choosing&&l.mode==='battle'?'<div class="guide">点实物拿 1 '+t.unit+'，也可以点按钮。</div>':''}`}
 
   </section>`;
@@ -2318,7 +2350,7 @@ function result(){
 function game(cut){
   if(atTable()){
     const light=!free()&&(p.mode==='bold'||stats(p,s.m).advance||s.level.index===8);
-    return deck.table(s,toy(),{btn,ib,soundButton,light,guide:s.guided?adaptWords(hint(s,p,5).text):''});
+    return deck.table(s,toy(),{btn,ib,soundButton,light,compare:compareButton(),guide:s.guided?adaptWords(hint(s,p,5).text):''});
   }
   if(onPad()){
     const more=s.phase==='result'&&!returnTrip&&(s.hintMax>=4||stats(p,s.m).support||stats(p,s.m).advance);
@@ -2329,6 +2361,7 @@ function game(cut){
   return head(free()?'arcade':lab()?'leaveLab':'map',`<span class="sub">${free()?'游乐场':t.title}</span>${label}`,ib('rules','book','游戏规则')+ib('home','home','首页'))+mainBoard();
 }
 function modalBody(){
+  if(modal==='compare')return compareView();
   if(modal==='arcade')return deck.freeMap(p,btn);
   if(['backup','import','confirm','clear'].includes(modal))return fileDialog(modal,btn,candidate);
   if(modal==='hint')return adaptWords(hintContent(s,p,sim,btn,takeButtons,objectField));
@@ -2350,11 +2383,11 @@ function show(name){
   if(name==='confirm')$('#summary').textContent=candidate.profiles.map(q=>q.name).join('、');
   if(name==='clear')$('[data-current]').textContent=p.name;
   app.inert=true;overlay.querySelector('button')?.focus({preventScroll:true});
-  if(name==='hint'&&s.hintMax===3&&sim?.phase==='aiPending'){
+  if((name==='compare'||name==='hint'&&s.hintMax===3)&&sim?.phase==='aiPending'){
     const id=sim.sessionId,token=sim.turnToken;
     simTimer=setTimeout(()=>{
-      if(modal!=='hint'||s.hintMax!==3||sim?.sessionId!==id||sim.turnToken!==token)return;
-      sim=dispatch(sim,{type:'ai',id,token});show('hint');
+      if(modal!==name||sim?.sessionId!==id||sim.turnToken!==token)return;
+      sim=dispatch(sim,{type:'ai',id,token});show(name);
     },fastTest?8:reduced()?150:580);
   }
 }
@@ -2492,15 +2525,31 @@ function handle(action){
     case 'retry':
       if(free()){openFree(s.level.index);break;}
       if(lab())labBegin(s.level,s.prediction);
-      else start(s.level,true,s.kind==='review'&&s.phase==='result'?'practice':s.kind,s.phase==='result'?null:s.reviewId);
+      else start(s.levelId==='L03'?levels[2]:s.level,true,s.kind==='review'&&s.phase==='result'?'practice':s.kind,s.phase==='result'?null:s.reviewId);
       break;
     case 'hint':case 'hintNext':openHint(a==='hintNext');break;
+    case 'rabbitFirst':
+      if(canCompare()){
+        const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+        sim=createSession(rabbitOpening,{kind:s.kind,seed,retry:s.retry,repeat:s.repeat});
+        show('compare');
+      }break;
+    case 'compare':
+      if(modal==='compare'&&actions(sim).includes(+arg)){
+        sim=dispatch(sim,{type:'move',k:+arg});
+        if(sim.passed){
+          const win={...sim,preview:true,hintMax:s.hintMax,hintEvents:s.hintEvents,assisted:s.assisted};
+          close();s=win;
+          if(!free())recordAttempt(p,s,day());
+          sound(root.settings.sound,true);sync();window.scrollTo(0,0);
+        }else show('compare');
+      }break;
     case 'sim':sim=dispatch(sim,{type:'move',k:+arg});show('hint');break;
     case 'simControl':resetSim(false,sim.level.ai.type!=='X');show('hint');break;
     case 'simReset':case 'simSwap':resetSim(a==='simSwap',sim.level.ai.type==='X');show('hint');break;
     case 'guide':
       if(s.phase==='miss'){s.guided=true;step({type:'again'});}
-      else start(s.level,true,s.kind==='review'?'practice':s.kind,null,true);
+      else start(s.levelId==='L03'?levels[2]:s.level,true,s.kind==='review'?'practice':s.kind,null,true);
       break;
     case 'defer':{
       if(s.phase!=='result'){
@@ -2537,7 +2586,13 @@ function handle(action){
       labBegin(labLevel(h?.before||s.level.n,s.m,h?.by||s.firstChoice||'H',s.level.ai.type==='X'?'O':s.level.ai.type,s.level.theme,h?.rngBefore??s.initialSeed));break;
     }
     case 'backFlight':if(returnTrip&&onPad()){s=returnTrip;returnTrip=null;go('game');}break;
-    case 'next':if(s.passed&&levels[s.level.index]){
+    case 'next':
+      if(s.levelId==='L03'&&s.winner!=='H')break;
+      if(s.kind==='main'||free()){
+        if(s.phase==='reflect')step({type:'reflect'});
+        else if(s.phase==='branch')step({type:'claim'});
+      }
+      if(s.passed&&levels[s.level.index]){
       if(free())openFree(s.level.index+1);else start(levels[s.level.index]);
     }break;
     case 'take':
