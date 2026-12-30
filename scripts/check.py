@@ -7,7 +7,7 @@ public = root / "public"
 assert (public / "index.html").is_file()
 assert (public / "404.html").is_file()
 game = public / "wisdom-island" / "index.html"
-assert hashlib.sha256(game.read_bytes()).hexdigest() == "c52ed5d32cea24ad86cb019f0024eba333922d0e979ee3193aaddabb645ba244"
+assert hashlib.sha256(game.read_bytes()).hexdigest() == "997b2c07ed4afe3034569e076f84978ad8fada2732295e562c0ada0a4b023377"
 cover = (public / "wisdom-island" / "cover.webp").read_bytes()
 assert cover[:4] == b"RIFF" and cover[8:12] == b"WEBP"
 lobby = (public / "index.html").read_text()
